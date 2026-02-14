@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+.tmp_pkg/
+
+*.wav
+*.mp3
+*.flac
+*.ogg
+
+*Hugging Face.html
+*Hugging Face_files/
+
+/.idea/
+/.vscode/

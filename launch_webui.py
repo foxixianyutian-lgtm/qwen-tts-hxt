@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import io
 import os
 import shlex
 import socket
 import sys
-from contextlib import closing
+import warnings
+from contextlib import closing, redirect_stderr, redirect_stdout
 from typing import List
 
 DEFAULT_MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
@@ -67,6 +70,10 @@ def _auto_dtype(device: str) -> str:
     if device == "mps":
         return "float16"
     return "float32"
+
+
+def _has_flash_attn() -> bool:
+    return importlib.util.find_spec("flash_attn") is not None
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -162,7 +169,7 @@ def _build_demo_argv(args: argparse.Namespace, passthrough: List[str], port: int
     dtype = args.dtype or _auto_dtype(device)
     flash_attn = args.flash_attn
     if flash_attn is None:
-        flash_attn = device.startswith("cuda")
+        flash_attn = device.startswith("cuda") and _has_flash_attn()
 
     demo_argv = [
         args.checkpoint,
@@ -183,7 +190,59 @@ def _build_demo_argv(args: argparse.Namespace, passthrough: List[str], port: int
     return demo_argv
 
 
+def _is_known_noise_line(line: str) -> bool:
+    lower = line.lower().strip()
+    if not lower:
+        return False
+    if lower == "********":
+        return True
+    if "warning: flash-attn is not installed" in lower:
+        return True
+    if "sox could not be found" in lower:
+        return True
+    if "if you do not have sox" in lower:
+        return True
+    if "if you do (or think that you should)" in lower:
+        return True
+    if lower.startswith("- - - http://sox.sourceforge.net/ - - -"):
+        return True
+    if "path variables." in lower:
+        return True
+    if "operable program or batch file." in lower:
+        return True
+    if "'sox'" in line and "not recognized as an internal or external command" in lower:
+        return True
+    if "'sox'" in line and "不是内部或外部命令" in line:
+        return True
+    return False
+
+
+def _print_filtered_output(text: str) -> None:
+    out_lines = []
+    for raw in text.splitlines():
+        if not _is_known_noise_line(raw):
+            out_lines.append(raw)
+    cleaned = "\n".join(out_lines).strip()
+    if cleaned:
+        print(cleaned)
+
+
+def _import_demo_main():
+    capture = io.StringIO()
+    with redirect_stdout(capture), redirect_stderr(capture):
+        from qwen_tts.cli.demo import main as qwen_demo_main  # type: ignore
+
+    _print_filtered_output(capture.getvalue())
+    return qwen_demo_main
+
+
 def main(argv: List[str] | None = None) -> int:
+    warnings.filterwarnings(
+        "ignore",
+        message=r"The parameters have been moved from the Blocks constructor to the launch\(\) method in Gradio 6\.0: theme, css\.",
+        category=UserWarning,
+    )
+
     parser = _build_parser()
     args, passthrough = parser.parse_known_args(argv)
 
@@ -195,8 +254,12 @@ def main(argv: List[str] | None = None) -> int:
 
     demo_argv = _build_demo_argv(args, passthrough, port)
     lan_ip = _resolve_local_ip()
+    resolved_device = demo_argv[demo_argv.index("--device") + 1]
+    resolved_dtype = demo_argv[demo_argv.index("--dtype") + 1]
+    resolved_flash = "--flash-attn" in demo_argv
 
     print(f"[qwen-tts] checkpoint: {args.checkpoint}")
+    print(f"[qwen-tts] runtime: device={resolved_device}, dtype={resolved_dtype}, flash_attn={resolved_flash}")
     print(f"[qwen-tts] web UI: http://127.0.0.1:{port}")
     if args.host in {"0.0.0.0", "::"}:
         print(f"[qwen-tts] LAN URL: http://{lan_ip}:{port}")
@@ -209,7 +272,7 @@ def main(argv: List[str] | None = None) -> int:
         return 0
 
     try:
-        from qwen_tts.cli.demo import main as qwen_demo_main
+        qwen_demo_main = _import_demo_main()
     except Exception as exc:
         print(f"[error] failed to import qwen_tts. Run setup first. Details: {exc}", file=sys.stderr)
         return 3

@@ -42,10 +42,13 @@ bash scripts/run.sh
 ## What happens automatically
 
 1. Creates `.venv` if missing.
-2. Installs/updates dependencies from `requirements.txt`.
-3. Picks a free port automatically (default scan range: `7860-7999`).
-4. Starts the official `qwen-tts` Gradio demo.
-5. Prints both local and LAN URLs.
+2. Installs torch runtime first:
+   - NVIDIA GPU detected: CUDA build (`cu128`)
+   - no NVIDIA GPU: CPU/default build
+3. Installs/updates dependencies from `requirements.txt`.
+4. Picks a free port automatically (default scan range: `7860-7999`).
+5. Starts the official `qwen-tts` Gradio demo.
+6. Prints both local and LAN URLs.
 
 ## Run options
 
@@ -79,13 +82,16 @@ You can also pass generation args supported by upstream demo, for example:
 - `QWEN_TTS_PORT_START`: auto range start (default `7860`)
 - `QWEN_TTS_PORT_END`: auto range end (default `7999`)
 - `QWEN_TTS_CONCURRENCY`: Gradio queue concurrency (default `4`)
+- `QWEN_TTS_TORCH_FLAVOR`:
+  - Windows `setup.ps1`: `cu128`, `cpu`, `skip`
+  - Linux/macOS `setup.sh`: `auto`, `cu128`, `cpu`, `default`, `skip`
 
 ## Notes
 
 - First launch downloads model weights from Hugging Face, so initial startup is slower.
-- On Windows, upstream `qwen-tts` may warn if the system `sox` binary is missing.
-  The default 12Hz model path works, but you can install SoX for full compatibility:
-  `winget install --id ChrisBagwell.SoX -e`
+- If `flash-attn` is not installed, inference still works (slower). This project auto-disables flash-attn unless the package exists.
+- On Windows, missing `sox.exe` can cause startup noise. Install once:
+  `winget install --id ChrisBagwell.SoX -e --accept-source-agreements --accept-package-agreements`
 
 ## Clone and run on another device
 

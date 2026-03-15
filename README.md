@@ -47,7 +47,7 @@ bash scripts/run.sh
    - no NVIDIA GPU: CPU/default build
 3. Installs/updates dependencies from `requirements.txt`.
 4. Picks a free port automatically (default scan range: `7860-7999`).
-5. Starts the official `qwen-tts` Gradio demo.
+5. Starts an enhanced `qwen-tts` Gradio demo.
 6. Prints both local and LAN URLs.
 
 ## Run options
@@ -77,6 +77,7 @@ You can also pass generation args supported by upstream demo, for example:
 ## Environment variables
 
 - `QWEN_TTS_MODEL`: default model id/path
+- `QWEN_TTS_CLONE_MODEL`: checkpoint used by the Reference Media Clone tab
 - `QWEN_TTS_HOST`: bind host (default `0.0.0.0`)
 - `QWEN_TTS_PORT`: preferred single port (used if free)
 - `QWEN_TTS_PORT_START`: auto range start (default `7860`)
@@ -90,6 +91,8 @@ You can also pass generation args supported by upstream demo, for example:
 
 - First launch downloads model weights from Hugging Face, so initial startup is slower.
 - If `flash-attn` is not installed, inference still works (slower). This project auto-disables flash-attn unless the package exists.
+- The Reference Media Clone tab can preview uploaded audio/video and lets you set clip start/end seconds before extracting the reference segment.
+- The Reference Media Clone tab requires `ffmpeg` on `PATH`. The rest of the UI can still run without it.
 - On Windows, missing `sox.exe` can cause startup noise. Install once:
   `winget install --id ChrisBagwell.SoX -e --accept-source-agreements --accept-package-agreements`
 

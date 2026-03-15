@@ -17,7 +17,7 @@ You can override with `--checkpoint`.
 ## Quick start (Windows)
 
 ```powershell
-cd "e:\AI\Qwen3 tts"
+cd "<repo-dir>"
 .\scripts\run.ps1
 ```
 
